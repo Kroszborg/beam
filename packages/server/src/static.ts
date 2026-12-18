@@ -52,12 +52,20 @@ export async function serveApp(app: FastifyInstance, dir: string): Promise<void>
     index: false,
     // We set Cache-Control ourselves below.
     cacheControl: false,
-    setHeaders(res, path) {
-      for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+    setHeaders(reply, path) {
+      for (const [k, v] of Object.entries(SECURITY_HEADERS)) reply.header(k, v);
       // Hashed assets are immutable; the worker and HTML must always revalidate.
-      if (path.includes(`${sep}assets${sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      else res.setHeader('Cache-Control', 'no-cache');
+      if (path.includes(`${sep}assets${sep}`)) reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+      else reply.header('Cache-Control', 'no-cache');
     },
+  });
+
+  // The root is a directory, which the static plugin refuses when it has no
+  // index of its own, so serve the app shell for it explicitly.
+  app.get('/', (_req, reply) => {
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) reply.header(k, v);
+    reply.header('Cache-Control', 'no-cache');
+    return reply.sendFile('index.html');
   });
 
   // SPA: any other page route renders index.html. Missing files (a path whose
